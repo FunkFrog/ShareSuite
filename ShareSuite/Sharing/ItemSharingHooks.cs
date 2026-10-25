@@ -297,12 +297,14 @@ namespace ShareSuite
                 orig(self);
                 return;
             }
-#if DEBUG
             var rewardOptionCount = shrine.GetFieldValue<int>("rewardOptionCount");
             var quantityIncreaseFromBuyIn = shrine.GetFieldValue<int>("quantityIncreaseFromBuyIn");
+#if DEBUG
             Log.Debug($"Sharesuite: rewardOptionCount: {rewardOptionCount}");
             Log.Debug($"Sharesuite: quantityIncreaseFromBuyIn: {quantityIncreaseFromBuyIn}");
+            Log.Debug($"Sharesuite: Proposed rewardOptionCount: {rewardOptionCount / Run.instance.participatingPlayerCount}");
 #endif
+            shrine.SetFieldValue<int>("rewardOptionCount", rewardOptionCount / Run.instance.participatingPlayerCount);
             orig(self);
         }
 
