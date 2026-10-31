@@ -45,7 +45,7 @@ namespace ShareSuite
         private static void SetSacrificeOffset(
             On.RoR2.Artifacts.SacrificeArtifactManager.orig_OnPrePopulateSceneServer orig, SceneDirector sceneDirector)
         {
-            _sacrificeOffset = 2;
+            // _sacrificeOffset = 2;
             orig(sceneDirector);
         }
 
@@ -82,12 +82,19 @@ namespace ShareSuite
 
             #region InteractablesCredit
 
-            // This is the standard amount of interactablesCredit we work with.
-            // Prior to the interactablesCredit overhaul this was the standard value for all runs.
-            var interactableCredit = 200;
-            var origSelfInteractableCredit = self.interactableCredit;
+            // Vanilla calculation is interactableCredit * (1 + 0.5 * (playerCount-1))
 
             var stageInfo = SceneInfo.instance.GetComponent<ClassicStageInfo>();
+
+            // We get the interactable credit from the stage info, all calculations will use this value
+            // as a base, and then apply our own calculations to it. 
+            var interactableCredit = stageInfo.sceneDirectorInteractibleCredits;
+            var origSelfInteractableCredit = self.interactableCredit;
+
+#if DEBUG
+            Debug.Log("Original self interactable credit: " + origSelfInteractableCredit);
+            Debug.Log("Stage info interactable credit: " + interactableCredit);
+#endif
 
             if (stageInfo)
             {
@@ -97,11 +104,6 @@ namespace ShareSuite
                     // For simulacrum, make sure the interactable credit is set correctly as it is changed
                     // within the director differently than other stages, see issue #216
                     interactableCredit = 600;
-                }
-                else
-                {
-                    // Overwrite our base value with the actual amount of director credits.
-                    interactableCredit = stageInfo.sceneDirectorInteractibleCredits;
                 }
 
                 // We require playercount for several of the following computations. We don't want this to break with
