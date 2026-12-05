@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using UnityEngine.Networking;
 
 namespace ShareSuite
 {
@@ -24,6 +25,7 @@ namespace ShareSuite
             On.RoR2.TeleporterInteraction.OnInteractionBegin += OverrideBossLootScaling;
             On.RoR2.Artifacts.SacrificeArtifactManager.OnPrePopulateSceneServer += SetSacrificeOffset;
             On.RoR2.Util.GetExpAdjustedDropChancePercent += GetExpAdjustedDropChancePercent;
+            On.EntityStates.Wake.WaitingForCursedBook.OnEnter += SkipWakeCursedBookRequirement;
         }
 
         internal static void UnHook()
@@ -33,6 +35,18 @@ namespace ShareSuite
             On.RoR2.TeleporterInteraction.OnInteractionBegin -= OverrideBossLootScaling;
             On.RoR2.Artifacts.SacrificeArtifactManager.OnPrePopulateSceneServer -= SetSacrificeOffset;
             On.RoR2.Util.GetExpAdjustedDropChancePercent -= GetExpAdjustedDropChancePercent;
+            On.EntityStates.Wake.WaitingForCursedBook.OnEnter -= SkipWakeCursedBookRequirement;
+        }
+
+        private static void SkipWakeCursedBookRequirement(
+            On.EntityStates.Wake.WaitingForCursedBook.orig_OnEnter orig,
+            EntityStates.Wake.WaitingForCursedBook self)
+        {
+            orig(self);
+
+            if (!NetworkServer.active || self?.outer == null) return;
+
+            self.outer.SetNextState(new EntityStates.Wake.SpawningSacrifices());
         }
 
         private static void BossGroup_DropRewards(On.RoR2.BossGroup.orig_DropRewards orig, BossGroup group)
