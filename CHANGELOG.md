@@ -9,6 +9,7 @@
 - Create logging for interactable scaling to help with debugging
 - Fix bug where when using EquipmentSharing players were unable to pickup items.
 - Fix players not using the sharedmoney pool when becoming a drone after they died.
+- Fix Ancient Sepulcher not being able to start.
 
 
 ### 2.12.0
