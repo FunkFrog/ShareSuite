@@ -1,3 +1,4 @@
+using HG;
 using MonoMod.Cil;
 using R2API.Utils;
 using RoR2;
@@ -6,15 +7,30 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using UnityEngine;
 using UnityEngine.Networking;
 using UnityEngine.SceneManagement;
 using Random = UnityEngine.Random;
 
 namespace ShareSuite
 {
+    public class DropletLock
+    {
+        public bool lockDroplet = false;
+        public int dropletCount = 0;
+        public int dropletLimit = 0;
+
+        public void Reset()
+        {
+            lockDroplet = false;
+            dropletCount = 0;
+            dropletLimit = 0;
+        }
+    }
     public static class ItemSharingHooks
     {
         private static bool _itemLock = false;
+        private static DropletLock _shrineLock = new DropletLock();
 
         private static readonly List<CostTypeIndex> PrinterCosts = new List<CostTypeIndex>
         {
@@ -35,6 +51,7 @@ namespace ShareSuite
             // On.EntityStates.Scrapper.ScrappingToIdle.OnEnter -= ScrappingToIdle_OnEnter;
             // On.RoR2.PickupCatalog.FindPickupIndex_string -= ItemLock;
             On.RoR2.HalcyoniteShrineInteractable.DropRewards -= HalcyoniteShrineDropRewards;
+            On.RoR2.PickupDropletController.CreatePickupDroplet_CreatePickupInfo_Vector3_Vector3 -= DropletLockHandler;
 
             IL.RoR2.ArenaMissionController.EndRound -= ArenaDropEnable;
             IL.RoR2.InfiniteTowerWaveController.DropRewards -= SimulacrumArenaDropEnable;
@@ -52,6 +69,7 @@ namespace ShareSuite
             // On.EntityStates.Scrapper.ScrappingToIdle.OnEnter += ScrappingToIdle_OnEnter;
             // On.RoR2.PickupCatalog.FindPickupIndex_string += ItemLock;
             On.RoR2.HalcyoniteShrineInteractable.DropRewards += HalcyoniteShrineDropRewards;
+            On.RoR2.PickupDropletController.CreatePickupDroplet_CreatePickupInfo_Vector3_Vector3 += DropletLockHandler;
 
             if (ShareSuite.OverrideVoidFieldLootScalingEnabled.Value)
             {
@@ -276,6 +294,9 @@ namespace ShareSuite
         private static void HalcyoniteShrineDropRewards(On.RoR2.HalcyoniteShrineInteractable.orig_DropRewards orig,
             HalcyoniteShrineInteractable self)
         {
+            bool artifactCommandEnabled = RunArtifactManager.instance.IsArtifactEnabled(RoR2Content.Artifacts.Command);
+            Log.Debug($"Sharesuite: artifactCommandEnabled: {artifactCommandEnabled}");
+
             Log.Debug("Sharesuite: HalcyoniteShrineDropRewards triggered");
             if (!NetworkServer.active)
             {
@@ -283,7 +304,7 @@ namespace ShareSuite
                 orig(self);
                 return;
             }
-
+            
             if (!GeneralHooks.IsMultiplayer() || !ShareSuite.HalcyoniteShrineDropModified.Value)
             {
                 Log.Debug("Sharesuite: Not multiplayer or HalcyoniteDropModified not enabled, returning");
@@ -304,8 +325,62 @@ namespace ShareSuite
             Log.Debug($"Sharesuite: quantityIncreaseFromBuyIn: {quantityIncreaseFromBuyIn}");
             Log.Debug($"Sharesuite: Proposed rewardOptionCount: {rewardOptionCount / Run.instance.participatingPlayerCount}");
 #endif
-            shrine.SetFieldValue<int>("rewardOptionCount", rewardOptionCount / Run.instance.participatingPlayerCount);
-            orig(self);
+            // TODO: Calculate the droplet limit based on original game logic.
+            Run run = Run.instance.AsValidOrNull<Run>();
+            int participatingPlayerCount = run != null ? run.participatingPlayerCount : 0;
+            int num1 = participatingPlayerCount * quantityIncreaseFromBuyIn;
+
+            // Normal item drop is num1 * rewardOptionCount, but we want to divide by the number of players to prevent multiple items from spawning.
+            // This is not natively possible due to logic used in the game. So we create a lock to prevent the droplet from spawning multiple times.
+            if (artifactCommandEnabled)
+            {
+                // We do -2 as the game does this as well for artifact of command.
+                int rewards = num1 * rewardOptionCount - 2;
+                // We devide it by playercount and round it up to the nearest whole number.
+                rewards = (int) Math.Round((double) rewards / Run.instance.participatingPlayerCount, 0, MidpointRounding.AwayFromZero);
+                Log.Debug($"Sharesuite: rewards: {rewards}");
+
+                // Do not use reward option count. Instead prevent it from spawning multiples.
+                //shrine.SetFieldValue<int>("rewardOptionCount", (int) Math.Round((double) rewardOptionCount / Run.instance.participatingPlayerCount, 0, MidpointRounding.AwayFromZero));
+                _shrineLock.lockDroplet = true;
+                _shrineLock.dropletLimit = rewards;
+                orig(self);
+                _shrineLock.Reset();
+            }
+            else
+            {
+                int rewards = num1 * rewardOptionCount;
+                // We devide it by playercount and round it up to the nearest whole number.
+                rewards = (int) Math.Round((double) rewards / Run.instance.participatingPlayerCount, 0, MidpointRounding.AwayFromZero);
+                Log.Debug($"Sharesuite: rewards: {rewards}");
+                _shrineLock.lockDroplet = true;
+                _shrineLock.dropletLimit = rewards;
+                orig(self);
+                _shrineLock.Reset();
+            }
+            
+            
+        }
+
+        public static void DropletLockHandler(On.RoR2.PickupDropletController.orig_CreatePickupDroplet_CreatePickupInfo_Vector3_Vector3 orig, GenericPickupController.CreatePickupInfo pickupInfo, Vector3 position, Vector3 velocity)
+        {
+            // For HalcyoniteShrineInteractable, we want to prevent the droplet from spawning if the lock is enabled. This is because the droplet will be spawned by the shrine itself, and we don't want to spawn a second one.
+            if (_shrineLock.lockDroplet)
+            {
+                Log.Debug("Sharesuite: DropletLockHandler for halcyonite shrine triggered"); 
+                if (_shrineLock.dropletCount >= _shrineLock.dropletLimit)
+                {
+                    Log.Debug("Sharesuite: DropletLockHandler already spawned, returning");
+                    return;
+                }
+                else
+                {
+                    Log.Debug("Sharesuite: DropletLockHandler spawning droplet");
+                    _shrineLock.dropletCount++;
+                }
+            }
+            orig(pickupInfo, position, velocity);
+            return;
         }
 
         public static bool IsDeadAndNotADrone(CharacterMaster master)
