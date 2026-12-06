@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using UnityEngine.Networking;
 
 namespace ShareSuite
 {
@@ -24,6 +25,7 @@ namespace ShareSuite
             On.RoR2.TeleporterInteraction.OnInteractionBegin += OverrideBossLootScaling;
             On.RoR2.Artifacts.SacrificeArtifactManager.OnPrePopulateSceneServer += SetSacrificeOffset;
             On.RoR2.Util.GetExpAdjustedDropChancePercent += GetExpAdjustedDropChancePercent;
+            On.EntityStates.Wake.WaitingForCursedBook.OnEnter += SkipWakeCursedBookRequirement;
         }
 
         internal static void UnHook()
@@ -33,6 +35,18 @@ namespace ShareSuite
             On.RoR2.TeleporterInteraction.OnInteractionBegin -= OverrideBossLootScaling;
             On.RoR2.Artifacts.SacrificeArtifactManager.OnPrePopulateSceneServer -= SetSacrificeOffset;
             On.RoR2.Util.GetExpAdjustedDropChancePercent -= GetExpAdjustedDropChancePercent;
+            On.EntityStates.Wake.WaitingForCursedBook.OnEnter -= SkipWakeCursedBookRequirement;
+        }
+
+        private static void SkipWakeCursedBookRequirement(
+            On.EntityStates.Wake.WaitingForCursedBook.orig_OnEnter orig,
+            EntityStates.Wake.WaitingForCursedBook self)
+        {
+            orig(self);
+
+            if (!NetworkServer.active || self?.outer == null) return;
+
+            self.outer.SetNextState(new EntityStates.Wake.SpawningSacrifices());
         }
 
         private static void BossGroup_DropRewards(On.RoR2.BossGroup.orig_DropRewards orig, BossGroup group)
@@ -78,7 +92,7 @@ namespace ShareSuite
         {
             orig(self);
 
-            Debug.Log(SceneInfo.instance.sceneDef.nameToken);
+            Log.Debug(SceneInfo.instance.sceneDef.nameToken);
 
             #region InteractablesCredit
 
@@ -165,7 +179,7 @@ namespace ShareSuite
                 $"{ShareSuite.OverridePlayerScalingEnabled.Value};" + // OverridePlayerScalingEnabled
                 $"{ShareSuite.InteractablesCredit.Value};" + // InteractablesCredit
                 $"{ShareSuite.InteractablesOffset.Value}"; // InteractablesOffset
-            Debug.Log($"ShareSuite: DataGathering: {message}");
+            Log.Debug($"ShareSuite: DataGathering: {message}");
             try
             {
                 if (File.Exists(path))
@@ -186,7 +200,7 @@ namespace ShareSuite
             }
             catch (Exception e)
             {
-                Debug.LogError($"Failed to write to DataGathering.csv: {e.Message}");
+                Log.Error($"Failed to write to DataGathering.csv: {e.Message}");
             }
         }
 
