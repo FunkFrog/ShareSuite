@@ -328,9 +328,12 @@ namespace ShareSuite
             Log.Debug($"Sharesuite: quantityIncreaseFromBuyIn: {quantityIncreaseFromBuyIn}");
             Log.Debug($"Sharesuite: Proposed rewardOptionCount: {rewardOptionCount / Run.instance.participatingPlayerCount}");
 #endif
-            // TODO: Calculate the droplet limit based on original game logic.
             Run run = Run.instance.AsValidOrNull<Run>();
             int participatingPlayerCount = run != null ? run.participatingPlayerCount : 0;
+            if (participatingPlayerCount <= 0)
+            {
+                Log.Warning("Sharesuite: participatingPlayerCount is 0 or less. Meaning run is null?");
+            }
             int num1 = participatingPlayerCount * quantityIncreaseFromBuyIn;
             int rewards = num1 * rewardOptionCount;
 
@@ -340,17 +343,13 @@ namespace ShareSuite
             {
                 // We do -2 for every player as the game does this as well for artifact of command.
                 rewards -= 2 * num1;
-                // We devide it by playercount and round it up to the nearest whole number.
+                // We divide it by playercount and round it up to the nearest whole number.
                 rewards = (int) Math.Round((double) rewards / Run.instance.participatingPlayerCount, 0, MidpointRounding.AwayFromZero);
-                Log.Debug($"Sharesuite: rewards: {rewards}");
-
-                // Do not use reward option count. Instead prevent it from spawning multiples.
-                //shrine.SetFieldValue<int>("rewardOptionCount", (int) Math.Round((double) rewardOptionCount / Run.instance.participatingPlayerCount, 0, MidpointRounding.AwayFromZero));
             }
             else
             {
-                // We devide it by playercount and round it up to the nearest whole number.
-                rewards = (int) Math.Round((double) rewards / Run.instance.participatingPlayerCount, 0, MidpointRounding.AwayFromZero);
+                // Always spawn one . Normal is 1 Aurelionite fragment per player.
+                rewards = 1;
             }
             Log.Debug($"Sharesuite: rewards: {rewards}");
             _shrineLock.lockDroplet = true;
@@ -358,9 +357,8 @@ namespace ShareSuite
             // Set the spawner position to the shrine's position plus the reward offset. This is used to ensure we're using the right droplet. Otherwise raceconditions might ocour.
             _shrineLock.spawnerPosition = self.gameObject.transform.position + rewardOffset;
             orig(self);
+            Log.Debug($"ShareSuite: Finished spawning rewards");
             _shrineLock.Reset();
-
-
         }
 
         public static void DropletLockHandler(On.RoR2.PickupDropletController.orig_CreatePickupDroplet_CreatePickupInfo_Vector3_Vector3 orig, GenericPickupController.CreatePickupInfo pickupInfo, Vector3 position, Vector3 velocity)
@@ -371,12 +369,12 @@ namespace ShareSuite
                 Log.Debug("Sharesuite: DropletLockHandler for halcyonite shrine triggered"); 
                 if (_shrineLock.dropletCount >= _shrineLock.dropletLimit)
                 {
-                    Log.Debug("Sharesuite: DropletLockHandler already spawned, returning");
+                    Log.Debug("Sharesuite: DropletLockHandler finished spawning, returning");
                     return;
                 }
                 else
                 {
-                    Log.Debug("Sharesuite: DropletLockHandler spawning droplet");
+                    Log.Debug($"Sharesuite: DropletLockHandler spawning droplet [{_shrineLock.dropletCount + 1}/{_shrineLock.dropletLimit}]");
                     _shrineLock.dropletCount++;
                 }
             }
