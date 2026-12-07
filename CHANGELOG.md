@@ -8,6 +8,7 @@
     - Cursed Items are now called HallowedItems
 - Create logging for interactable scaling to help with debugging
 - Fix bug where when using EquipmentSharing players were unable to pickup items.
+- Fix amount of drops for the halcyon shrine. Should now spawn 1 fragment per player in the lobby, or the amount of command essences as if a single player was playing.
 - Fix players not using the sharedmoney pool when becoming a drone after they died.
 - Fix Ancient Sepulcher not being able to start.
 - Fix using artifact of command resulting in a fourth of the interactable credit. This bug was introduced in game version 1.5 when the interactable credit got a slight overhaul.
