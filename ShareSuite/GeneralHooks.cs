@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using UnityEngine.Networking;
 
 namespace ShareSuite
 {
@@ -24,6 +25,7 @@ namespace ShareSuite
             On.RoR2.TeleporterInteraction.OnInteractionBegin += OverrideBossLootScaling;
             On.RoR2.Artifacts.SacrificeArtifactManager.OnPrePopulateSceneServer += SetSacrificeOffset;
             On.RoR2.Util.GetExpAdjustedDropChancePercent += GetExpAdjustedDropChancePercent;
+            On.EntityStates.Wake.WaitingForCursedBook.OnEnter += SkipWakeCursedBookRequirement;
         }
 
         internal static void UnHook()
@@ -33,6 +35,18 @@ namespace ShareSuite
             On.RoR2.TeleporterInteraction.OnInteractionBegin -= OverrideBossLootScaling;
             On.RoR2.Artifacts.SacrificeArtifactManager.OnPrePopulateSceneServer -= SetSacrificeOffset;
             On.RoR2.Util.GetExpAdjustedDropChancePercent -= GetExpAdjustedDropChancePercent;
+            On.EntityStates.Wake.WaitingForCursedBook.OnEnter -= SkipWakeCursedBookRequirement;
+        }
+
+        private static void SkipWakeCursedBookRequirement(
+            On.EntityStates.Wake.WaitingForCursedBook.orig_OnEnter orig,
+            EntityStates.Wake.WaitingForCursedBook self)
+        {
+            orig(self);
+
+            if (!NetworkServer.active || self?.outer == null) return;
+
+            self.outer.SetNextState(new EntityStates.Wake.SpawningSacrifices());
         }
 
         private static void BossGroup_DropRewards(On.RoR2.BossGroup.orig_DropRewards orig, BossGroup group)
@@ -45,7 +59,7 @@ namespace ShareSuite
         private static void SetSacrificeOffset(
             On.RoR2.Artifacts.SacrificeArtifactManager.orig_OnPrePopulateSceneServer orig, SceneDirector sceneDirector)
         {
-            _sacrificeOffset = 2;
+            // _sacrificeOffset = 2;
             orig(sceneDirector);
         }
 
@@ -78,16 +92,23 @@ namespace ShareSuite
         {
             orig(self);
 
-            Debug.Log(SceneInfo.instance.sceneDef.nameToken);
+            Log.Debug(SceneInfo.instance.sceneDef.nameToken);
 
             #region InteractablesCredit
 
-            // This is the standard amount of interactablesCredit we work with.
-            // Prior to the interactablesCredit overhaul this was the standard value for all runs.
-            var interactableCredit = 200;
-            var origSelfInteractableCredit = self.interactableCredit;
+            // Vanilla calculation is interactableCredit * (1 + 0.5 * (playerCount-1))
 
             var stageInfo = SceneInfo.instance.GetComponent<ClassicStageInfo>();
+
+            // We get the interactable credit from the stage info, all calculations will use this value
+            // as a base, and then apply our own calculations to it. 
+            var interactableCredit = stageInfo.sceneDirectorInteractibleCredits;
+            var origSelfInteractableCredit = self.interactableCredit;
+
+#if DEBUG
+            Debug.Log("Original self interactable credit: " + origSelfInteractableCredit);
+            Debug.Log("Stage info interactable credit: " + interactableCredit);
+#endif
 
             if (stageInfo)
             {
@@ -97,11 +118,6 @@ namespace ShareSuite
                     // For simulacrum, make sure the interactable credit is set correctly as it is changed
                     // within the director differently than other stages, see issue #216
                     interactableCredit = 600;
-                }
-                else
-                {
-                    // Overwrite our base value with the actual amount of director credits.
-                    interactableCredit = stageInfo.sceneDirectorInteractibleCredits;
                 }
 
                 // We require playercount for several of the following computations. We don't want this to break with
@@ -163,7 +179,7 @@ namespace ShareSuite
                 $"{ShareSuite.OverridePlayerScalingEnabled.Value};" + // OverridePlayerScalingEnabled
                 $"{ShareSuite.InteractablesCredit.Value};" + // InteractablesCredit
                 $"{ShareSuite.InteractablesOffset.Value}"; // InteractablesOffset
-            Debug.Log($"ShareSuite: DataGathering: {message}");
+            Log.Debug($"ShareSuite: DataGathering: {message}");
             try
             {
                 if (File.Exists(path))
@@ -184,7 +200,7 @@ namespace ShareSuite
             }
             catch (Exception e)
             {
-                Debug.LogError($"Failed to write to DataGathering.csv: {e.Message}");
+                Log.Error($"Failed to write to DataGathering.csv: {e.Message}");
             }
         }
 
