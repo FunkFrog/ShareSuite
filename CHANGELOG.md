@@ -8,7 +8,7 @@
     - Cursed Items are now called HallowedItems
 - Create logging for interactable scaling to help with debugging
 - Fix bug where when using EquipmentSharing players were unable to pickup items.
-- 
+- Fix amount of drops for the halcyon shrine. Should now spawn 1 fragment per player in the lobby, or the amount of command essences as if a single player was playing.
 
 
 ### 2.12.0
