@@ -19,12 +19,14 @@ namespace ShareSuite
         public bool lockDroplet = false;
         public int dropletCount = 0;
         public int dropletLimit = 0;
+        public Vector3 spawnerPosition = Vector3.zero;
 
         public void Reset()
         {
             lockDroplet = false;
             dropletCount = 0;
             dropletLimit = 0;
+            spawnerPosition = Vector3.zero;
         }
     }
     public static class ItemSharingHooks
@@ -320,6 +322,7 @@ namespace ShareSuite
             }
             var rewardOptionCount = shrine.GetFieldValue<int>("rewardOptionCount");
             var quantityIncreaseFromBuyIn = shrine.GetFieldValue<int>("quantityIncreaseFromBuyIn");
+            Vector3 rewardOffset = shrine.GetFieldValue<Vector3>("rewardOffset");
 #if DEBUG
             Log.Debug($"Sharesuite: rewardOptionCount: {rewardOptionCount}");
             Log.Debug($"Sharesuite: quantityIncreaseFromBuyIn: {quantityIncreaseFromBuyIn}");
@@ -329,43 +332,41 @@ namespace ShareSuite
             Run run = Run.instance.AsValidOrNull<Run>();
             int participatingPlayerCount = run != null ? run.participatingPlayerCount : 0;
             int num1 = participatingPlayerCount * quantityIncreaseFromBuyIn;
+            int rewards = num1 * rewardOptionCount;
 
             // Normal item drop is num1 * rewardOptionCount, but we want to divide by the number of players to prevent multiple items from spawning.
             // This is not natively possible due to logic used in the game. So we create a lock to prevent the droplet from spawning multiple times.
             if (artifactCommandEnabled)
             {
-                // We do -2 as the game does this as well for artifact of command.
-                int rewards = num1 * rewardOptionCount - 2;
+                // We do -2 for every player as the game does this as well for artifact of command.
+                rewards -= 2 * num1;
                 // We devide it by playercount and round it up to the nearest whole number.
                 rewards = (int) Math.Round((double) rewards / Run.instance.participatingPlayerCount, 0, MidpointRounding.AwayFromZero);
                 Log.Debug($"Sharesuite: rewards: {rewards}");
 
                 // Do not use reward option count. Instead prevent it from spawning multiples.
                 //shrine.SetFieldValue<int>("rewardOptionCount", (int) Math.Round((double) rewardOptionCount / Run.instance.participatingPlayerCount, 0, MidpointRounding.AwayFromZero));
-                _shrineLock.lockDroplet = true;
-                _shrineLock.dropletLimit = rewards;
-                orig(self);
-                _shrineLock.Reset();
             }
             else
             {
-                int rewards = num1 * rewardOptionCount;
                 // We devide it by playercount and round it up to the nearest whole number.
                 rewards = (int) Math.Round((double) rewards / Run.instance.participatingPlayerCount, 0, MidpointRounding.AwayFromZero);
-                Log.Debug($"Sharesuite: rewards: {rewards}");
-                _shrineLock.lockDroplet = true;
-                _shrineLock.dropletLimit = rewards;
-                orig(self);
-                _shrineLock.Reset();
             }
-            
-            
+            Log.Debug($"Sharesuite: rewards: {rewards}");
+            _shrineLock.lockDroplet = true;
+            _shrineLock.dropletLimit = rewards;
+            // Set the spawner position to the shrine's position plus the reward offset. This is used to ensure we're using the right droplet. Otherwise raceconditions might ocour.
+            _shrineLock.spawnerPosition = self.gameObject.transform.position + rewardOffset;
+            orig(self);
+            _shrineLock.Reset();
+
+
         }
 
         public static void DropletLockHandler(On.RoR2.PickupDropletController.orig_CreatePickupDroplet_CreatePickupInfo_Vector3_Vector3 orig, GenericPickupController.CreatePickupInfo pickupInfo, Vector3 position, Vector3 velocity)
         {
             // For HalcyoniteShrineInteractable, we want to prevent the droplet from spawning if the lock is enabled. This is because the droplet will be spawned by the shrine itself, and we don't want to spawn a second one.
-            if (_shrineLock.lockDroplet)
+            if (_shrineLock.lockDroplet && _shrineLock.spawnerPosition == position) // Check position to ensure we're only locking the shrine's droplet and not other droplets.
             {
                 Log.Debug("Sharesuite: DropletLockHandler for halcyonite shrine triggered"); 
                 if (_shrineLock.dropletCount >= _shrineLock.dropletLimit)
