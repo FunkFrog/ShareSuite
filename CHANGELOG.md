@@ -13,6 +13,7 @@
 - Fix Ancient Sepulcher not being able to start.
 - Fix using artifact of command resulting in a fourth of the interactable credit. This bug was introduced in game version 1.5 when the interactable credit got a slight overhaul.
 - Fix not sharing items chosen in the Item Picker for hex turn ins when using artifact of command.
+- Balance: change amount of hex items being dropped when choosing the death option. Single player is 3, thus we also limit to 3.
 
 
 ### 2.12.0

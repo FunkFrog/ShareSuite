@@ -57,6 +57,7 @@ namespace ShareSuite
             On.RoR2.HalcyoniteShrineInteractable.DropRewards -= HalcyoniteShrineDropRewards;
             On.EntityStates.HallowedCauldron.DrainingItems.CreatePotentialServer -= HexCauldronDrop;
             On.EntityStates.HallowedCauldron.DrainingItems.TakeItemServer -= HexCauldronItemYoink;
+            On.EntityStates.HallowedCauldron.GrantHexes.SpawnHex -= HexCauldronSpawnHex;
             On.RoR2.PickupDropletController.CreatePickupDroplet_CreatePickupInfo_Vector3_Vector3 -= DropletLockHandler;
 
 
@@ -81,6 +82,7 @@ namespace ShareSuite
             On.RoR2.HalcyoniteShrineInteractable.DropRewards += HalcyoniteShrineDropRewards;
             On.EntityStates.HallowedCauldron.DrainingItems.CreatePotentialServer += HexCauldronDrop;
             On.EntityStates.HallowedCauldron.DrainingItems.TakeItemServer += HexCauldronItemYoink;
+            On.EntityStates.HallowedCauldron.GrantHexes.SpawnHex += HexCauldronSpawnHex;
             On.RoR2.PickupDropletController.CreatePickupDroplet_CreatePickupInfo_Vector3_Vector3 += DropletLockHandler;
 
 
@@ -329,23 +331,6 @@ namespace ShareSuite
                 }
             }
             orig(pickupInfo, position, velocity);
-            GameObject[] gameObjects = UnityEngine.Object.FindObjectsOfType<GameObject>();
-            foreach (GameObject gameO in gameObjects)
-            {
-                if (gameO.name.Contains("HallowedGroupPotential")) {
-                    Log.Debug($"ShareSuite: Found HallowedGroupPotentialPickup(Clone) at {gameO.transform.position}");
-                }
-            }
-            GameObject hallowedPotentialPickup = gameObjects.FirstOrDefault(gameObject => gameObject.name == "HallowedGroupPotentialPickup(Clone)");
-
-            if (hallowedPotentialPickup)
-            {
-                Log.Debug($"ShareSuite: Found HallowedGroupPotentialPickup(Clone) at {hallowedPotentialPickup.transform.position}");
-            }
-            else
-            {
-                Log.Debug($"ShareSuite: HallowedGroupPotentialPickup(Clone) not found. Scanned {gameObjects.Length} GameObjects.");
-            }
             return;
         }
 
@@ -484,6 +469,34 @@ namespace ShareSuite
                     }
                 }
             });
+        }
+
+        public static void HexCauldronSpawnHex(On.EntityStates.HallowedCauldron.GrantHexes.orig_SpawnHex orig, EntityStates.HallowedCauldron.GrantHexes self)
+        {
+            Log.Debug("Sharesuite: HexCauldronSpawnHex triggered");
+            if (!NetworkServer.active)
+            {
+                Log.Debug("Sharesuite: Not server, returning");
+                orig(self);
+                return;
+            }
+            if (!GeneralHooks.IsMultiplayer())
+            {
+                Log.Debug("Sharesuite: Not multiplayer, returning");
+                orig(self);
+                return;
+            }
+            if (!ShareSuite.HexCauldronDropModified.Value)
+            {
+                Log.Debug("Sharesuite: HexCauldronDropModified is disabled, returning");
+                orig(self);
+                return;
+            }
+            int playerCount = Run.instance.participatingPlayerCount;
+            // The game spawns 3 hex per player total, but we want to the game to spawn only 3 hex.
+            // Thus we add the amount of players - 1 to the drops spawned. This way the game will spawn 3 hex in total.
+            self.SetFieldValue<int>("dropsSpawned", self.GetFieldValue<int>("dropsSpawned") + playerCount - 1);
+            orig(self);
         }
 
         public static bool IsDeadAndNotADrone(CharacterMaster master)
