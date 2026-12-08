@@ -229,11 +229,6 @@ namespace ShareSuite
                     {
                         // Do not send the message to unlock if it's the local player.
                         if (player.isLocalPlayer) continue;
-
-                        NetworkHandler.SendItemPickupMessage(
-                            player.playerCharacterMasterController.networkUser.connectionToClient.connectionId,
-                            item.pickupIndex);
-
                         continue;
                     }
 
@@ -816,15 +811,6 @@ namespace ShareSuite
                 characterMaster.inventory.GiveItemRented(pickupDef.itemIndex, amount);
             else
                 characterMaster.inventory.GiveItemPermanent(pickupDef.itemIndex, amount);
-
-
-            var connectionId = characterMaster.playerCharacterMasterController.networkUser?.connectionToClient
-                ?.connectionId;
-
-            if (connectionId != null)
-            {
-                NetworkHandler.SendItemPickupMessage(connectionId.Value, pickupDef.pickupIndex);
-            }
         }
 
         public static void HandleRichMessageUnlockAndNotification(CharacterMaster characterMaster,
