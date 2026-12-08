@@ -19,11 +19,6 @@ namespace ShareSuite.Networking
             client.RegisterHandler(ShareSuite.NetworkMessageType.Value, ItemPickupHandler);
         }
 
-        public static void SendItemPickupMessage(int connectionId, PickupIndex pickupIndex)
-        {
-            //NetworkServer.SendToClient(connectionId, ShareSuite.NetworkMessageType.Value, new ItemPickupMessage(pickupIndex)); temporary to prevent communication error
-        }
-
         private static void ItemPickupHandler(NetworkMessage networkMessage)
         {
             var itemPickupMessage = networkMessage.ReadMessage<ItemPickupMessage>();

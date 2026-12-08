@@ -72,7 +72,8 @@ namespace ShareSuite
             BossItemsRandomized,
             VoidItemsRandomized,
             OverrideMultiplayerCheck,
-            HalcyoniteShrineDropModified;
+            HalcyoniteShrineDropModified,
+            HexCauldronDropModified;
 
         public static ConfigEntry<int> BossLootCredit, VoidFieldLootCredit, SimulacrumLootCredit, InteractablesOffset;
         public static ConfigEntry<double> InteractablesCredit, MoneyScalar;
@@ -441,7 +442,14 @@ namespace ShareSuite
                 "Balance",
                 "HalcyoniteShrineDropModified",
                 true,
-                "Toggles whether the Halcyonite Shrine drops are modified by item sharing and randomization."
+                "Toggles whether the Halcyonite Shrine drops are modified by item sharing."
+            );
+
+            HexCauldronDropModified = Config.Bind(
+                "Balance",
+                "HexCauldronDropModified",
+                true,
+                "Toggles whether the Hex Cauldron drops are modified by item sharing."
             );
         }
 
@@ -1157,6 +1165,27 @@ namespace ShareSuite
             {
                 HalcyoniteShrineDropModified.Value = valid.Value;
                 Debug.Log($"Halcyonite Shrine drop modification set to {HalcyoniteShrineDropModified.Value}");
+            }
+        }
+
+        // HexCauldronDropModified
+        [ConCommand(commandName = "ss_HexCauldronDropModified", flags = ConVarFlags.None,
+            helpText = "Modifies whether HexCauldron drops are modified by item sharing and randomization.")]
+        private static void CcHexCauldronDropModified(ConCommandArgs args)
+        {
+            if (args.Count == 0)
+            {
+                Debug.Log(HexCauldronDropModified.Value);
+                return;
+            }
+
+            var valid = TryGetBool(args[0]);
+            if (!valid.HasValue)
+                Debug.Log("Couldn't parse to boolean.");
+            else
+            {
+                HexCauldronDropModified.Value = valid.Value;
+                Debug.Log($"HexCauldron drop modification set to {HexCauldronDropModified.Value}");
             }
         }
 
