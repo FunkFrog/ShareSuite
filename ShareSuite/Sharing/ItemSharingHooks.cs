@@ -305,7 +305,7 @@ namespace ShareSuite
             }
             orig(self, uniquePickup);
 
-            ChatHandler.SendRichPickupMessage(body.master, pickupDef, uniquePickup.isTempItem, uniquePickup.isRental);
+            ChatHandler.SendRichPickupMessage(body.master, pickupDef, uniquePickup.isTempItem, uniquePickup.isRental, true);
 
             // ReSharper disable once PossibleNullReferenceException
             HandleRichMessageUnlockAndNotification(body.master, uniquePickup.pickupIndex);

@@ -78,7 +78,7 @@ namespace ShareSuite
         }
 
         public static void SendRichPickupMessage(CharacterMaster player, PickupDef pickupDef, bool temporary,
-            bool rental)
+            bool rental, bool delayed = false)
         {
             if (!GeneralHooks.IsMultiplayer())
             {
@@ -98,6 +98,10 @@ namespace ShareSuite
             var pickupName = Language.GetString(pickupDef.nameToken);
             var playerColor = GetPlayerColor(player.playerCharacterMasterController);
             var itemCount = player.inventory.GetItemCountEffective(pickupDef.itemIndex);
+
+            // Sometimes it takes a while for the item to arrive, for example when it's given by "ItemTransferOrb". If this is the case, this function can be called
+            // with delayed = true, which will add 1 to the item count for the message. As the function will be called before the player has actually gotten the item.
+            if (delayed) itemCount++; 
 
             if (pickupDef.coinValue > 0)
             {
