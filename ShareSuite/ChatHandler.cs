@@ -12,6 +12,7 @@ namespace ShareSuite
         {
             On.RoR2.GenericPickupController.SendPickupMessage_CharacterMaster_UniquePickup -=
                 RemoveDefaultPickupMessage;
+            On.RoR2.GenericPickupController.SendPickupMessage_CharacterMaster_UniquePickup_int -= RemoveDefaultPickupMessage;
             On.RoR2.Chat.SendPlayerConnectedMessage -= SendIntroMessage;
         }
 
@@ -19,6 +20,7 @@ namespace ShareSuite
         {
             On.RoR2.GenericPickupController.SendPickupMessage_CharacterMaster_UniquePickup +=
                 RemoveDefaultPickupMessage;
+            On.RoR2.GenericPickupController.SendPickupMessage_CharacterMaster_UniquePickup_int += RemoveDefaultPickupMessage;
             On.RoR2.Chat.SendPlayerConnectedMessage += SendIntroMessage;
         }
 
@@ -68,6 +70,13 @@ namespace ShareSuite
             if (!GeneralHooks.IsMultiplayer() || !ShareSuite.RichMessagesEnabled.Value) orig(master, pickupIndex);
         }
 
+        public static void RemoveDefaultPickupMessage(
+            On.RoR2.GenericPickupController.orig_SendPickupMessage_CharacterMaster_UniquePickup_int orig,
+            CharacterMaster master, UniquePickup pickupIndex, int count)
+        {
+            if (!GeneralHooks.IsMultiplayer() || !ShareSuite.RichMessagesEnabled.Value) orig(master, pickupIndex, count);
+        }
+
         public static void SendRichPickupMessage(CharacterMaster player, PickupDef pickupDef, bool temporary,
             bool rental)
         {
@@ -114,7 +123,7 @@ namespace ShareSuite
                     Chat.SendBroadcastChat(new Chat.SimpleChatMessage { baseToken = tempPickupMessage });
                     return;
                 }
-                else
+                else 
                 {
                     var singlePickupMessage =
                         $"<color=#{playerColor}>{body.GetUserName()}</color> <color=#{GrayColor}>picked up</color> " +

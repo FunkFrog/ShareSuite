@@ -66,7 +66,6 @@ namespace ShareSuite
 
             IL.RoR2.ArenaMissionController.EndRound -= ArenaDropEnable;
             IL.RoR2.InfiniteTowerWaveController.DropRewards -= SimulacrumArenaDropEnable;
-            //IL.RoR2.GenericPickupController.AttemptGrant -= RemoveDefaultPickupMessage;
         }
 
         public static void Hook()
@@ -92,88 +91,88 @@ namespace ShareSuite
                 IL.RoR2.ArenaMissionController.EndRound += ArenaDropEnable;
                 IL.RoR2.InfiniteTowerWaveController.DropRewards += SimulacrumArenaDropEnable;
             }
-
-            //if (ShareSuite.RichMessagesEnabled.Value) IL.RoR2.GenericPickupController.AttemptGrant += RemoveDefaultPickupMessage;
         }
 
-        // private static PickupIndex ItemLock(On.RoR2.PickupCatalog.orig_FindPickupIndex_string orig, string pickupName)
-        // {
-        //     // This is a bit of a dubious hook, but it enables really nice interaction with the scrapper, where we add
-        //     // an item every time the scrapper finishes its animation.
+        /*
+        private static pickupindex itemlock(on.ror2.pickupcatalog.orig_findpickupindex_string orig, string pickupname)
+        {
+            // this is a bit of a dubious hook, but it enables really nice interaction with the scrapper, where we add
+            // an item every time the scrapper finishes its animation.
 
-        //     #region Cauldronfix
+            #region cauldronfix
 
-        //     if (_itemLock)
-        //     {
-        //         _itemLock = false;
-        //         return orig("This is not an item!");
-        //     }
+            if (_itemlock)
+            {
+                _itemlock = false;
+                return orig("this is not an item!");
+            }
 
-        //     return orig(pickupName);
+            return orig(pickupname);
 
-        //     #endregion
-        // }
+            #endregion
+        }
 
-        // private static void ScrappingToIdle_OnEnter(On.EntityStates.Scrapper.ScrappingToIdle.orig_OnEnter orig,
-        //     ScrappingToIdle self)
-        // {
-        //     if (!(ShareSuite.PrinterCauldronFixEnabled.Value && NetworkServer.active && GeneralHooks.IsMultiplayer()))
-        //     {
-        //         orig(self);
-        //         return;
-        //     }
+        private static void scrappingtoidle_onenter(on.entitystates.scrapper.scrappingtoidle.orig_onenter orig,
+            scrappingtoidle self)
+        {
+            if (!(sharesuite.printercauldronfixenabled.value && networkserver.active && generalhooks.ismultiplayer()))
+            {
+                orig(self);
+                return;
+            }
 
-        //     _itemLock = true;
-        //     orig(self);
+            _itemlock = true;
+            orig(self);
 
-        //     var scrapperController =
-        //         GetInstanceField(typeof(ScrapperBaseState), self, "scrapperController") as ScrapperController;
+            var scrappercontroller =
+                getinstancefield(typeof(scrapperbasestate), self, "scrappercontroller") as scrappercontroller;
 
-        //     Log.Debug(scrapperController);
-        //     Log.Debug(_itemLock);
-        //     if (scrapperController)
-        //     {
-        //         var pickupIndex = PickupIndex.none;
-        //         var itemDef = ItemCatalog.GetItemDef((ItemIndex) GetInstanceField(typeof(ScrapperController),
-        //             scrapperController, "_lastScrappedItemIndex"));
-        //         if (itemDef != null)
-        //         {
-        //             switch (itemDef.tier)
-        //             {
-        //                 case ItemTier.Tier1:
-        //                     pickupIndex = PickupCatalog.FindPickupIndex("ItemIndex.ScrapWhite");
-        //                     break;
-        //                 case ItemTier.Tier2:
-        //                     pickupIndex = PickupCatalog.FindPickupIndex("ItemIndex.ScrapGreen");
-        //                     break;
-        //                 case ItemTier.Tier3:
-        //                     pickupIndex = PickupCatalog.FindPickupIndex("ItemIndex.ScrapRed");
-        //                     break;
-        //                 case ItemTier.Boss:
-        //                     pickupIndex = PickupCatalog.FindPickupIndex("ItemIndex.ScrapYellow");
-        //                     break;
-        //             }
-        //         }
+            log.debug(scrappercontroller);
+            log.debug(_itemlock);
+            if (scrappercontroller)
+            {
+                var pickupindex = pickupindex.none;
+                var itemdef = itemcatalog.getitemdef((itemindex) getinstancefield(typeof(scrappercontroller),
+                    scrappercontroller, "_lastscrappeditemindex"));
+                if (itemdef != null)
+                {
+                    switch (itemdef.tier)
+                    {
+                        case itemtier.tier1:
+                            pickupindex = pickupcatalog.findpickupindex("itemindex.scrapwhite");
+                            break;
+                        case itemtier.tier2:
+                            pickupindex = pickupcatalog.findpickupindex("itemindex.scrapgreen");
+                            break;
+                        case itemtier.tier3:
+                            pickupindex = pickupcatalog.findpickupindex("itemindex.scrapred");
+                            break;
+                        case itemtier.boss:
+                            pickupindex = pickupcatalog.findpickupindex("itemindex.scrapyellow");
+                            break;
+                    }
+                }
 
-        //         if (pickupIndex == PickupIndex.none) return;
+                if (pickupindex == pickupindex.none) return;
 
-        //         var interactor =
-        //             GetInstanceField(typeof(ScrapperController), scrapperController, "interactor") as Interactor;
-        //         Log.Debug("Interactor Established");
+                var interactor =
+                    getinstancefield(typeof(scrappercontroller), scrappercontroller, "interactor") as interactor;
+                log.debug("interactor established");
 
-        //         var pickupDef = PickupCatalog.GetPickupDef(pickupIndex);
+                var pickupdef = pickupcatalog.getpickupdef(pickupindex);
 
-        //         if (!interactor) return;
+                if (!interactor) return;
 
-        //         SetInstanceField(typeof(ScrappingToIdle), self, "foundValidScrap", true);
-        //         var component = interactor.GetComponent<CharacterBody>();
-        //         HandleGiveItem(component.master, pickupDef);
-        //         ChatHandler.SendRichCauldronMessage(component.inventory.GetComponent<CharacterMaster>(), pickupIndex);
+                setinstancefield(typeof(scrappingtoidle), self, "foundvalidscrap", true);
+                var component = interactor.getcomponent<characterbody>();
+                handlegiveitem(component.master, pickupdef);
+                chathandler.sendrichcauldronmessage(component.inventory.getcomponent<charactermaster>(), pickupindex);
 
-        //         var itemsEaten = (int) GetInstanceField(typeof(ScrapperController), scrapperController, "_itemsEaten");
-        //         SetInstanceField(typeof(ScrapperController), scrapperController, "_itemsEaten", itemsEaten - 1);
-        //     }
-        // }
+                var itemseaten = (int) getinstancefield(typeof(scrappercontroller), scrappercontroller, "_itemseaten");
+                setinstancefield(typeof(scrappercontroller), scrappercontroller, "_itemseaten", itemseaten - 1);
+            }
+        }
+        */
 
         private static void OnGrantItem(On.RoR2.GenericPickupController.orig_AttemptGrant orig,
             GenericPickupController self, CharacterBody body)
@@ -188,16 +187,16 @@ namespace ShareSuite
             var activeScene = SceneManager.GetActiveScene();
             if (activeScene != null)
             {
-                Log.Debug($"ActiveScene: {activeScene.name}");
+                Log.Debug($"ShareSuite: ActiveScene: {activeScene.name}");
             }
             else
             {
-                Log.Debug($"ActiveScene is null?");
+                Log.Debug($"ShareSuite: ActiveScene is null?");
             }
 
             if (activeScene.name == "computationalexchange")
             {
-                Log.Debug("Sharesuite: Computational Exchange detected, skipping item sharing.");
+                Log.Debug("ShareSuite: Computational Exchange detected, skipping item sharing.");
                 orig(self, body);
                 return;
             }
