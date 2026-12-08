@@ -10,6 +10,7 @@ using System.Reflection;
 using UnityEngine;
 using UnityEngine.Networking;
 using UnityEngine.SceneManagement;
+using UnityEngine.Timeline;
 using Random = UnityEngine.Random;
 
 namespace ShareSuite
@@ -33,6 +34,7 @@ namespace ShareSuite
     {
         private static bool _itemLock = false;
         private static DropletLock _shrineLock = new DropletLock();
+        private static DropletLock _hexCauldronLock = new DropletLock();
 
         private static readonly List<CostTypeIndex> PrinterCosts = new List<CostTypeIndex>
         {
@@ -53,7 +55,14 @@ namespace ShareSuite
             // On.EntityStates.Scrapper.ScrappingToIdle.OnEnter -= ScrappingToIdle_OnEnter;
             // On.RoR2.PickupCatalog.FindPickupIndex_string -= ItemLock;
             On.RoR2.HalcyoniteShrineInteractable.DropRewards -= HalcyoniteShrineDropRewards;
+            On.EntityStates.HallowedCauldron.DrainingItems.CreatePotentialServer -= HexCauldronDrop;
+            On.EntityStates.HallowedCauldron.DrainingItems.TakeItemServer -= HexCauldronItemYoink;
             On.RoR2.PickupDropletController.CreatePickupDroplet_CreatePickupInfo_Vector3_Vector3 -= DropletLockHandler;
+
+
+            On.RoR2.PickupPickerController.AttemptGrantPickupDirectly -= OnGrantItemDirectly;
+
+
 
             IL.RoR2.ArenaMissionController.EndRound -= ArenaDropEnable;
             IL.RoR2.InfiniteTowerWaveController.DropRewards -= SimulacrumArenaDropEnable;
@@ -71,7 +80,12 @@ namespace ShareSuite
             // On.EntityStates.Scrapper.ScrappingToIdle.OnEnter += ScrappingToIdle_OnEnter;
             // On.RoR2.PickupCatalog.FindPickupIndex_string += ItemLock;
             On.RoR2.HalcyoniteShrineInteractable.DropRewards += HalcyoniteShrineDropRewards;
+            On.EntityStates.HallowedCauldron.DrainingItems.CreatePotentialServer += HexCauldronDrop;
+            On.EntityStates.HallowedCauldron.DrainingItems.TakeItemServer += HexCauldronItemYoink;
             On.RoR2.PickupDropletController.CreatePickupDroplet_CreatePickupInfo_Vector3_Vector3 += DropletLockHandler;
+
+
+            On.RoR2.PickupPickerController.AttemptGrantPickupDirectly += OnGrantItemDirectly;
 
             if (ShareSuite.OverrideVoidFieldLootScalingEnabled.Value)
             {
@@ -187,33 +201,11 @@ namespace ShareSuite
                 orig(self, body);
                 return;
             }
-#if DEBUG
-            /*var index = item.equipmentIndex;
-            var isEquipment = EquipmentCatalog.allEquipment.Contains(index);
-            if (!isEquipment)
-            {
-                if (self.pickup.isTempItem)
-                {
-                    Log.Debug("I am a temp item");
-                }
-                if (self.pickup.isRental)
-                {
-                    Log.Debug("I am a rent item");
-                }
-                if (itemDef != null) {
-                    if (itemDef?.tier != null)
-                        Log.Debug($"Tier: {itemDef.tier}");
-                    Log.Debug($"Name Token: {itemDef.nameToken}");
-                    Log.Debug($"Name: {itemDef.name}");
-                } 
-            }*/
-#endif
-
             if (!Blacklist.HasItem(item.itemIndex)
                 && NetworkServer.active
+                && GeneralHooks.IsMultiplayer()
                 && IsValidItemPickup(self.pickupIndex)
                 && IsValidPickupObject(self, body)
-                && GeneralHooks.IsMultiplayer()
                 && (!self.pickup.isTempItem ||
                     ShareSuite.TemporaryItemsShared
                         .Value) // Don't share the item with anyone else if the item is temporary unless TemporaryItemsShared is enabled
@@ -236,10 +228,7 @@ namespace ShareSuite
                     if (player.inventory == body.inventory)
                     {
                         // Do not send the message to unlock if it's the local player.
-                        if (player.isLocalPlayer)
-                        {
-                            continue;
-                        }
+                        if (player.isLocalPlayer) continue;
 
                         NetworkHandler.SendItemPickupMessage(
                             player.playerCharacterMasterController.networkUser.connectionToClient.connectionId,
@@ -293,12 +282,82 @@ namespace ShareSuite
             HandleRichMessageUnlockAndNotification(master, item.pickupIndex);
         }
 
+        public static void OnGrantItemDirectly(On.RoR2.PickupPickerController.orig_AttemptGrantPickupDirectly orig, PickupPickerController self, UniquePickup uniquePickup)
+        {
+            Log.Debug("Sharesuite: OnGrantItemDirectly triggered");
+            var pickupDef = PickupCatalog.GetPickupDef(uniquePickup.pickupIndex);
+            var itemDef = ItemCatalog.GetItemDef(pickupDef.itemIndex);
+            var body = self.GetComponent<NetworkUIPromptController>().currentParticipantMaster.GetBody();
+
+            if (!Blacklist.HasItem(pickupDef.itemIndex)
+                && NetworkServer.active
+                && GeneralHooks.IsMultiplayer()
+                && IsValidItemPickup(uniquePickup.pickupIndex)
+                && (!uniquePickup.isTempItem ||
+                    ShareSuite.TemporaryItemsShared
+                        .Value) // Don't share the item with anyone else if the item is temporary unless TemporaryItemsShared is enabled
+                && (!uniquePickup.isRental ||
+                    ShareSuite.EtherealItemsShared
+                        .Value)) // Don't share the item with anyone else if the item is rental unless EtherealItemsShared is enabled
+            {
+                foreach (var player in PlayerCharacterMasterController.instances.Select(p => p.master))
+                {
+                    // Do not reward dead players if not required
+                    if (!ShareSuite.DeadPlayersGetItems.Value && IsDeadAndNotADrone(player)) continue;
+                    // Do not give an additional item to the player who picked it up.
+                    if (player.inventory == body.inventory) continue;
+                    HandleGiveItem(player, pickupDef, uniquePickup.isTempItem, uniquePickup.isRental);
+                }
+            }
+            orig(self, uniquePickup);
+
+            ChatHandler.SendRichPickupMessage(body.master, pickupDef, uniquePickup.isTempItem, uniquePickup.isRental);
+
+            // ReSharper disable once PossibleNullReferenceException
+            HandleRichMessageUnlockAndNotification(body.master, uniquePickup.pickupIndex);
+        }
+
+        public static void DropletLockHandler(On.RoR2.PickupDropletController.orig_CreatePickupDroplet_CreatePickupInfo_Vector3_Vector3 orig, GenericPickupController.CreatePickupInfo pickupInfo, Vector3 position, Vector3 velocity)
+        {
+            // For HalcyoniteShrineInteractable, we want to prevent the droplet from spawning if the lock is enabled. This is because the droplet will be spawned by the shrine itself, and we don't want to spawn a second one.
+            if (_shrineLock.lockDroplet && _shrineLock.spawnerPosition == position) // Check position to ensure we're only locking the shrine's droplet and not other droplets.
+            {
+                Log.Debug("Sharesuite: DropletLockHandler for halcyonite shrine triggered");
+                if (_shrineLock.dropletCount >= _shrineLock.dropletLimit)
+                {
+                    Log.Debug("Sharesuite: DropletLockHandler finished spawning, returning");
+                    return;
+                }
+                else
+                {
+                    Log.Debug($"Sharesuite: DropletLockHandler spawning droplet [{_shrineLock.dropletCount + 1}/{_shrineLock.dropletLimit}]");
+                    _shrineLock.dropletCount++;
+                }
+            }
+            orig(pickupInfo, position, velocity);
+            GameObject[] gameObjects = UnityEngine.Object.FindObjectsOfType<GameObject>();
+            foreach (GameObject gameO in gameObjects)
+            {
+                if (gameO.name.Contains("HallowedGroupPotential")) {
+                    Log.Debug($"ShareSuite: Found HallowedGroupPotentialPickup(Clone) at {gameO.transform.position}");
+                }
+            }
+            GameObject hallowedPotentialPickup = gameObjects.FirstOrDefault(gameObject => gameObject.name == "HallowedGroupPotentialPickup(Clone)");
+
+            if (hallowedPotentialPickup)
+            {
+                Log.Debug($"ShareSuite: Found HallowedGroupPotentialPickup(Clone) at {hallowedPotentialPickup.transform.position}");
+            }
+            else
+            {
+                Log.Debug($"ShareSuite: HallowedGroupPotentialPickup(Clone) not found. Scanned {gameObjects.Length} GameObjects.");
+            }
+            return;
+        }
+
         private static void HalcyoniteShrineDropRewards(On.RoR2.HalcyoniteShrineInteractable.orig_DropRewards orig,
             HalcyoniteShrineInteractable self)
         {
-            bool artifactCommandEnabled = RunArtifactManager.instance.IsArtifactEnabled(RoR2Content.Artifacts.Command);
-            Log.Debug($"Sharesuite: artifactCommandEnabled: {artifactCommandEnabled}");
-
             Log.Debug("Sharesuite: HalcyoniteShrineDropRewards triggered");
             if (!NetworkServer.active)
             {
@@ -313,6 +372,8 @@ namespace ShareSuite
                 orig(self);
                 return;
             }
+            bool artifactCommandEnabled = RunArtifactManager.instance.IsArtifactEnabled(RoR2Content.Artifacts.Command);
+            Log.Debug($"Sharesuite: artifactCommandEnabled: {artifactCommandEnabled}");
 
             var shrine = self.GetComponentInParent<HalcyoniteShrineInteractable>();
             if (!shrine)
@@ -361,25 +422,74 @@ namespace ShareSuite
             _shrineLock.Reset();
         }
 
-        public static void DropletLockHandler(On.RoR2.PickupDropletController.orig_CreatePickupDroplet_CreatePickupInfo_Vector3_Vector3 orig, GenericPickupController.CreatePickupInfo pickupInfo, Vector3 position, Vector3 velocity)
+        // When using command the items are shared per default. This is fine. When not using command the Hallowed Potional loot choices are immediatly added to the players inventory. 
+        // Resulting in the items not being shared. We wanted this shared as well.
+        public static void HexCauldronDrop(On.EntityStates.HallowedCauldron.DrainingItems.orig_CreatePotentialServer orig, EntityStates.HallowedCauldron.DrainingItems self)
         {
-            // For HalcyoniteShrineInteractable, we want to prevent the droplet from spawning if the lock is enabled. This is because the droplet will be spawned by the shrine itself, and we don't want to spawn a second one.
-            if (_shrineLock.lockDroplet && _shrineLock.spawnerPosition == position) // Check position to ensure we're only locking the shrine's droplet and not other droplets.
+            Log.Debug("Sharesuite: HexCauldronDrop triggered");
+            if (!NetworkServer.active)
             {
-                Log.Debug("Sharesuite: DropletLockHandler for halcyonite shrine triggered"); 
-                if (_shrineLock.dropletCount >= _shrineLock.dropletLimit)
-                {
-                    Log.Debug("Sharesuite: DropletLockHandler finished spawning, returning");
-                    return;
-                }
-                else
-                {
-                    Log.Debug($"Sharesuite: DropletLockHandler spawning droplet [{_shrineLock.dropletCount + 1}/{_shrineLock.dropletLimit}]");
-                    _shrineLock.dropletCount++;
-                }
+                Log.Debug("Sharesuite: Not server, returning");
+                orig(self);
+                return;
             }
-            orig(pickupInfo, position, velocity);
-            return;
+            if (!GeneralHooks.IsMultiplayer() || !ShareSuite.HexCauldronDropModified.Value)
+            {
+                Log.Debug("Sharesuite: Not multiplayer or HexCauldronDropModified not enabled, returning");
+                orig(self);
+                return;
+            }
+
+            // With artifact of command enabled, the items are shared. This is fine.
+            bool artifactCommandEnabled = RunArtifactManager.instance.IsArtifactEnabled(RoR2Content.Artifacts.Command);
+            if (artifactCommandEnabled)
+            {
+                Log.Debug("Sharesuite: Artifact Command is enabled, returning");
+                orig(self);
+                return;
+            }
+            _hexCauldronLock.lockDroplet = true;
+            _hexCauldronLock.spawnerPosition = self.controller.dropOrigin.position;
+            orig(self);
+            _hexCauldronLock.Reset();
+        }
+
+        // Yoink items from all players when a player buys an item from the Hallowed Cauldron. This is to balance when hex items are shared.
+        public static void HexCauldronItemYoink(On.EntityStates.HallowedCauldron.DrainingItems.orig_TakeItemServer orig, EntityStates.HallowedCauldron.DrainingItems self)
+        {
+            Log.Debug("Sharesuite: HexCauldronItemYoink triggered");
+            if (!NetworkServer.active)
+            {
+                Log.Debug("Sharesuite: Not server, returning");
+                orig(self);
+                return;
+            }
+            if (!GeneralHooks.IsMultiplayer() || !ShareSuite.HexItemsShared.Value)
+            {
+                Log.Debug("Sharesuite: Not multiplayer or HexItemsShared not enabled, returning");
+                orig(self);
+                return;
+            }
+            orig(self);
+            var players = PlayerCharacterMasterController.instances.Select(p => p.master).ToList();
+            CharacterBody buyerBody = self.GetFieldValue<CharacterBody>("targetbody");
+            players.ForEach(p =>
+            {
+                if (p != buyerBody.master)
+                {
+                    var inventory = p.inventory;
+                    if (inventory)
+                    {
+                        var hexItems = inventory.itemAcquisitionOrder.Where(i => ItemCatalog.GetItemDef(i).tier == ItemTier.Hex).ToList();
+                        if (hexItems.Count > 0)
+                        {
+                            var randomHexItem = hexItems[Random.Range(0, hexItems.Count)];
+                            Log.Debug($"Sharesuite: Draining hex item {randomHexItem} from player {p.name}");
+                            inventory.RemoveItemPermanent(randomHexItem);
+                        }
+                    }
+                }
+            });
         }
 
         public static bool IsDeadAndNotADrone(CharacterMaster master)

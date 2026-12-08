@@ -12,6 +12,7 @@
 - Fix players not using the sharedmoney pool when becoming a drone after they died.
 - Fix Ancient Sepulcher not being able to start.
 - Fix using artifact of command resulting in a fourth of the interactable credit. This bug was introduced in game version 1.5 when the interactable credit got a slight overhaul.
+- Fix not sharing items chosen in the Item Picker for hex turn ins when using artifact of command.
 
 
 ### 2.12.0
