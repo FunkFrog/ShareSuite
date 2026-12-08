@@ -42,7 +42,8 @@ namespace ShareSuite
             CostTypeIndex.GreenItem,
             CostTypeIndex.RedItem,
             CostTypeIndex.BossItem,
-            CostTypeIndex.LunarItemOrEquipment
+            CostTypeIndex.LunarItemOrEquipment,
+            CostTypeIndex.Page
         };
 
         public static void UnHook()
@@ -525,7 +526,15 @@ namespace ShareSuite
             }
 
             var costType = self.GetComponent<PurchaseInteraction>().costType;
-            Log.Debug("Sharesuite: CostType: " + costType);
+            if (!PrinterCosts.Contains(costType)
+                || self.itemTier == ItemTier.Lunar
+                || costType == CostTypeIndex.Money
+                || costType == CostTypeIndex.None)
+            {
+                Log.Error("Sharesuite: OnPurchaseDrop called with invalid cost type. This should not happen. Please report this to the mod author. Your pickup did not spawn because of this.");
+            }
+            else
+                Log.Debug("Sharesuite: CostType: " + costType);
 
             //If is valid drop and dupe fix not enabled, true -> we want the item to pop
             //if is valid drop and dupe fix is enabled, false -> item IS shared, we don't want the item to pop, PrinterCauldronFix should deal with this
